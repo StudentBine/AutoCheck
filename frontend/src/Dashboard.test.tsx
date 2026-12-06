@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, afterEach, expect, it, vi } from 'vitest';
 import { CustomerDashboard } from './CustomerDashboard';
@@ -105,6 +105,22 @@ it('hides removal for a booked vehicle and shows a server error in an alert', as
   await user.click(await screen.findByRole('button', { name: 'Odstrani vozilo' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('Vozila z rezervacijo ni mogoče odstraniti.');
   expect(screen.getByText('Renault Clio')).toBeInTheDocument();
+  vi.mocked(window.confirm).mockRestore();
+});
+
+it('cancelling a booking refreshes bookings and free slots', async () => {
+  const user = userEvent.setup(); let cancelled = false;
+  const booked = { id: 'a1', registrationNumber: car.registrationNumber, manufacturer: car.manufacturer, model: car.model, startsAt: slot.startsAt, endsAt: slot.endsAt, status: 'BOOKED', delayed: false };
+  fetchMock.mockImplementation(async (url: string, options: { method?: string }) => {
+    if (options?.method === 'DELETE') { cancelled = true; return response(undefined, 204); }
+    return response(url === '/api/appointments' ? (cancelled ? [] : [booked]) : url === '/api/vehicles' ? [{ ...car, canEdit: cancelled, canReserve: cancelled }] : cancelled ? [slot] : []);
+  });
+  vi.spyOn(window, 'confirm').mockReturnValue(true);
+  render(<CustomerDashboard token="token" />);
+  await user.click(await screen.findByRole('button', { name: 'Prekliči rezervacijo' }));
+  expect(await screen.findByRole('link', { name: 'Rezervirajte nov termin' })).toBeInTheDocument();
+  expect(fetchMock).toHaveBeenCalledWith('/api/appointments/a1', expect.objectContaining({ method: 'DELETE' }));
+  await waitFor(() => expect(within(screen.getByLabelText('Prosti termin')).getAllByRole('option')).toHaveLength(2));
   vi.mocked(window.confirm).mockRestore();
 });
 

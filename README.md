@@ -148,8 +148,38 @@ Cevovod je v `.github/workflows/ci-cd.yml`. Sproži se ob vsakem pull requestu v
 
 Frontend je z backendom povezan prek spremenljivke `VITE_API_URL` (GitHub Actions *Variables*), vgrajene v frontend ob gradnji. Baza in prijava ostajata v Supabase.
 
+## Agentno programiranje
 
+Projekt je pripravljen za delo s kodirnim agentom **Claude Code**.
 
+### Zagon
+
+1. Namesti Claude Code (https://code.claude.com/docs) in se prijavi.
+2. Namesti odvisnosti: `npm --prefix backend ci` in `npm --prefix frontend ci` (potrebno za lint hook).
+3. Za GitHub MCP ustvari fine-grained žeton za ta repozitorij (Issues: read/write; Pull requests, Contents, Actions: read) in ga shrani v okoljsko spremenljivko: `setx GITHUB_PAT "github_pat_..."`. Nato znova odpri terminal oziroma VS Code.
+4. V korenu repozitorija zaženi `claude`. Ob prvem zagonu potrdi zaupanje strežniku iz `.mcp.json`. Povezavo preveriš z `/mcp`.
+
+### Datoteke za agenta
+
+| Datoteka | Namen |
+| --- | --- |
+| `AGENTS.md` | glavna navodila: ukazi, struktura, konvencije, pravila pred oddajo, prepovedane datoteke |
+| `CLAUDE.md` | vsebuje `@AGENTS.md`, da Claude Code naloži navodila |
+| `.claude/settings.json` | varnostne omejitve (deny/ask), izklop co-author vrstice, PostToolUse hook |
+| `.claude/hooks/lint-changed-file.mjs` | po vsakem urejanju zažene Biome lint za spremenjeno datoteko |
+| `.claude/skills/nova-api-tocka/` | postopek za novo REST končno točko s predlogo testa |
+| `.claude/skills/nova-komponenta/` | postopek za novo React komponento s testom |
+| `.mcp.json` | GitHub MCP strežnik, žeton iz `GITHUB_PAT` |
+| `docs/specs/NNN-ime/` | specifikacije funkcionalnosti: `spec.md` → `plan.md` → `tasks.md` |
+
+### Potek dela z agentom
+
+1. Issue za novo zgodbo (lahko prek GitHub MCP).
+2. `spec.md` napiše razvijalec, agent pripravi `plan.md` (razvijalec ga pregleda) in `tasks.md`.
+3. Agent implementira naloge s pomočjo skillov in sam požene lint, teste in build.
+4. Razvijalec pregleda spremembe, naredi commit in odpre PR.
+
+Primer: [docs/specs/001-odstranitev-vozila](docs/specs/001-odstranitev-vozila/).
 
 ## Struktura repozitorija
 

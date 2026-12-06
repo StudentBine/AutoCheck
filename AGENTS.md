@@ -26,6 +26,7 @@ frontend/src/             komponente (*.tsx), testi zraven (*.test.tsx), api.ts,
 database/schema.sql       začetna shema; database/changes/NN-*.sql so nadgradnje po vrsti
 docs/                     zasnova, uporabniške zgodbe, podatkovni model, wireframes, ADR
 .github/workflows/ci-cd.yml  CI/CD: lint → build → test → deploy
+mcp-server/               lasten MCP strežnik za uporabo aplikacije (glej mcp-server/README.md)
 ```
 
 ## Ukazi (iz korena repozitorija)
@@ -102,6 +103,8 @@ V `.mcp.json` je GitHub MCP strežnik (`github`) za repozitorij `StudentBine/Aut
 
 - Uporabi ga za branje issue in PR-jev, ustvarjanje issue za novo zgodbo ter preverjanje stanja CI.
 - Prepovedano: združevanje PR-jev in pisanje datotek prek MCP. Kodo spreminjaj lokalno, oddaj jo prek veje in PR.
+
+- `autocheck` (`mcp-server/`): lasten MCP strežnik, ki kliče API AutoCheck kot račun agenta (vloga ADMIN). Orodja: `list_slots`, `create_slot`, `list_appointments`, `list_vehicles`; vir `autocheck://data-model`. Backend mora teči (`npm --prefix backend run dev`). Za podatke aplikacije uporabi ta strežnik, ne SQL ali ročnih klicev API. Pred `create_slot` vedno preveri obstoječe termine z `list_slots`.
 
 ## Pred oddajo spremembe (obvezno)
 

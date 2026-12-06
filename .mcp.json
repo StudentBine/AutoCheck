@@ -6,6 +6,11 @@
       "headers": {
         "Authorization": "Bearer ${GITHUB_PAT}"
       }
+    },
+    "autocheck": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["mcp-server/src/index.ts"]
     }
   }
 }

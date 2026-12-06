@@ -86,6 +86,7 @@ baza se pripravlja z ročnimi SQL datotekami (ADR 0005), zaključeni pregledi so
 - Veje iz `main`: `feat/...`, `fix/...`, `docs/...`, `test/...`, `ci/...`.
 - Commiti: `feat: opis (#12)`, `fix: ...`, `docs: ...`, `test: ...`, `ci: ...` (opis v slovenščini).
 - `main` je zaščiten: spremembe samo prek PR, ko je CI zelen. Nikoli ne pushaj neposredno v `main`.
+- Ne commitaj in ne pushaj brez izrecne zahteve uporabnika. Ko končaš, povzemi spremembe in predlagaj sporočilo commita; commit naredi uporabnik. V commite ne dodajaj `Co-Authored-By`.
 
 ## Skills
 

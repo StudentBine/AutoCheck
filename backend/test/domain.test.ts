@@ -80,7 +80,6 @@ test('US-04/F02: foreign vehicles return 404; admin can read but not edit, inspe
   await request(app).get(`/api/vehicles/${vehicle.id}`).set(as('admin')).expect(200);
   await request(app).patch(`/api/vehicles/${vehicle.id}`).set(as('admin')).send(car).expect(403);
   await request(app).get('/api/vehicles').set(as('inspector')).expect(403);
-  await request(app).delete(`/api/vehicles/${vehicle.id}`).set(as('customer')).expect(404);
 });
 
 test('US-04: any appointment including COMPLETED permanently locks vehicle data', async () => {
@@ -92,6 +91,41 @@ test('US-04: any appointment including COMPLETED permanently locks vehicle data'
     const saved = await request(app).get(`/api/vehicles/${vehicle.id}`).set(as('customer')).expect(200);
     assert.equal(saved.body.canEdit, false);
   }
+});
+
+test('US-16: owner deletes an unbooked vehicle and it leaves the list', async () => {
+  const vehicle = await createCar(); const kept = await createCar('customer', '2');
+  await request(app).delete(`/api/vehicles/${vehicle.id}`).set(as('customer')).expect(204);
+  const list = await request(app).get('/api/vehicles').set(as('customer')).expect(200);
+  assert.deepEqual(list.body.map((v: { id: string }) => v.id), [kept.id]);
+  assert.equal((await db.query('SELECT id FROM vehicles WHERE id = $1', [vehicle.id])).rows.length, 0);
+});
+
+test('US-16: any appointment status blocks deletion with 409', async () => {
+  const vehicle = await createCar(); const slot = await createSlot();
+  await request(app).post('/api/appointments').set(as('customer')).send({ vehicleId: vehicle.id, slotId: slot.id }).expect(201);
+  for (const status of ['BOOKED', 'IN_PROGRESS', 'COMPLETED']) {
+    await db.query('UPDATE appointments SET status = $1 WHERE vehicle_id = $2', [status, vehicle.id]);
+    const response = await request(app).delete(`/api/vehicles/${vehicle.id}`).set(as('customer')).expect(409);
+    assert.equal(response.body.error, 'Vozila z rezervacijo ni mogoče odstraniti.');
+    await request(app).get(`/api/vehicles/${vehicle.id}`).set(as('customer')).expect(200);
+  }
+});
+
+test('US-16: foreign and unknown vehicles are indistinguishable, bad id is 400', async () => {
+  const vehicle = await createCar();
+  const foreign = await request(app).delete(`/api/vehicles/${vehicle.id}`).set(as('other')).expect(404);
+  const unknown = await request(app).delete('/api/vehicles/20000000-0000-4000-8000-000000000009').set(as('other')).expect(404);
+  assert.deepEqual(foreign.body, unknown.body); assert.equal(foreign.body.error, 'Vozilo ni dostopno.');
+  await request(app).delete('/api/vehicles/not-a-uuid').set(as('customer')).expect(400);
+  await request(app).get(`/api/vehicles/${vehicle.id}`).set(as('customer')).expect(200);
+});
+
+test('US-16: requires login and the customer role', async () => {
+  const vehicle = await createCar();
+  await request(app).delete(`/api/vehicles/${vehicle.id}`).expect(401);
+  for (const token of ['inspector', 'admin']) await request(app).delete(`/api/vehicles/${vehicle.id}`).set(as(token)).expect(403);
+  await request(app).get(`/api/vehicles/${vehicle.id}`).set(as('customer')).expect(200);
 });
 
 test('US-05: only admin publishes future 30-minute slots; invalid dates and past are rejected', async () => {

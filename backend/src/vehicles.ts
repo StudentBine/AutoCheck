@@ -67,5 +67,17 @@ export function vehicleRoutes(pool: Pool) {
     });
     res.json(updated);
   });
+  router.delete('/:id', requireRole('CUSTOMER'), async (req, res) => {
+    const id = uuid(req.params.id);
+    await transaction(pool, async db => {
+      // Booking locks this same vehicle row, so a reservation cannot slip in between the check and the delete.
+      const current = await db.query('SELECT id FROM public.vehicles WHERE id = $1 AND owner_id = $2 FOR UPDATE', [id, res.locals.profile.id]);
+      if (!current.rows[0]) throw new HttpError(404, 'Vozilo ni dostopno.');
+      const bookings = await db.query('SELECT 1 FROM public.appointments WHERE vehicle_id = $1 LIMIT 1', [id]);
+      if (bookings.rows.length) throw new HttpError(409, 'Vozila z rezervacijo ni mogoče odstraniti.');
+      await db.query('DELETE FROM public.vehicles WHERE id = $1', [id]);
+    });
+    res.status(204).end();
+  });
   return router;
 }

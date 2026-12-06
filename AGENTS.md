@@ -94,6 +94,14 @@ V `.claude/skills/` so postopki, ki jih uporabi za ponavljajoče se naloge:
 - `nova-api-tocka`: nova ali spremenjena REST končna točka v backendu (s predlogo testa).
 - `nova-komponenta`: nova React komponenta ali stran v frontendu s testom.
 
+## MCP
+
+V `.mcp.json` je GitHub MCP strežnik (`github`) za repozitorij `StudentBine/AutoCheck`.
+Žeton prebere iz okoljske spremenljivke `GITHUB_PAT` (nikoli ga ne zapisuj v datoteke).
+
+- Uporabi ga za branje issue in PR-jev, ustvarjanje issue za novo zgodbo ter preverjanje stanja CI.
+- Prepovedano: združevanje PR-jev in pisanje datotek prek MCP. Kodo spreminjaj lokalno, oddaj jo prek veje in PR.
+
 ## Pred oddajo spremembe (obvezno)
 
 Agent te ukaze požene sam in jih ne preskoči:

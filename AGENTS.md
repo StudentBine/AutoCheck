@@ -107,11 +107,12 @@ kaj si spremenil in kako si preveril.
 - odvisnosti v `package.json` (ne dodajaj knjižnic brez vprašanja)
 - sprejetih ADR-jev (sprememba odločitve = nov ADR, glej `docs/adr/README.md`)
 
-## Varnostne omejitve
+## Varnostne omejitve in hook
 
-Omejitve so nastavljene v `.claude/settings.json`:
+Nastavljeno v `.claude/settings.json`:
 
-- Agent ne bere `.env` datotek, certifikatov in zasebnih ključev (`*.pem`, `*.key`).
-- Prepovedani ukazi: `rm -rf`, `git push --force`, `git reset --hard`, `git push` v `main`.
+- **deny** (vedno prepovedano): branje in urejanje `.env`, `.env.*`, `*.pem`, `*.key`, `backend/certs/`; ukazi `rm -rf`, `git push --force`/`-f`, `git reset --hard`, `git push origin main`.
+- **ask** (agent mora vprašati): urejanje `database/`, `.github/workflows/`, `backend/fly.toml`, `backend/Dockerfile`, `package.json`, `.claude/settings.json`, `.mcp.json` ter zagon `test:live`.
+- **Hook** `.claude/hooks/lint-changed-file.mjs`: po vsakem `Edit`/`Write` zažene Biome lint za spremenjeno datoteko v `backend/` ali `frontend/`. Napake dobiš nazaj, popravi jih takoj.
 - Skrivnosti (Supabase ključi, geslo baze, žetoni) nikoli v kodo, teste ali konfiguracijo; samo okoljske spremenljivke.
 - V frontend nikoli ne zapisuj `service_role` ključa.

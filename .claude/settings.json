@@ -1,0 +1,48 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(**/.env)",
+      "Read(**/.env.*)",
+      "Read(**/*.pem)",
+      "Read(**/*.key)",
+      "Read(backend/certs/**)",
+      "Edit(**/.env)",
+      "Edit(**/.env.*)",
+      "Edit(**/*.pem)",
+      "Edit(**/*.key)",
+      "Edit(backend/certs/**)",
+      "Bash(cat *.env*)",
+      "Bash(rm -rf *)",
+      "Bash(git push --force *)",
+      "Bash(git push -f *)",
+      "Bash(git push * --force*)",
+      "Bash(git push * -f*)",
+      "Bash(git reset --hard *)",
+      "Bash(git push origin main*)"
+    ],
+    "ask": [
+      "Edit(database/**)",
+      "Edit(.github/workflows/**)",
+      "Edit(backend/fly.toml)",
+      "Edit(backend/Dockerfile)",
+      "Edit(**/package.json)",
+      "Edit(.claude/settings.json)",
+      "Edit(.mcp.json)",
+      "Bash(npm --prefix backend run test:live*)"
+    ]
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/lint-changed-file.mjs"]
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -128,6 +128,59 @@ test('US-16: requires login and the customer role', async () => {
   await request(app).get(`/api/vehicles/${vehicle.id}`).set(as('customer')).expect(200);
 });
 
+const book = async (vehicleId: string, slotId: string, owner = 'customer') =>
+  (await request(app).post('/api/appointments').set(as(owner)).send({ vehicleId, slotId }).expect(201)).body;
+
+test('US-17: owner cancels an upcoming booking and the slot becomes free again', async () => {
+  const vehicle = await createCar(); const slot = await createSlot();
+  const booking = await book(vehicle.id, slot.id);
+  await request(app).delete(`/api/appointments/${booking.id}`).set(as('customer')).expect(204);
+  const list = await request(app).get('/api/appointments').set(as('customer')).expect(200);
+  assert.deepEqual(list.body, []);
+  assert.equal((await db.query('SELECT id FROM appointments WHERE id = $1', [booking.id])).rows.length, 0);
+  const free = await request(app).get('/api/slots').set(as('customer')).expect(200);
+  assert.deepEqual(free.body.map((s: { id: string }) => s.id), [slot.id]);
+  const vehicles = await request(app).get('/api/vehicles').set(as('customer')).expect(200);
+  assert.equal(vehicles.body[0].canReserve, true);
+  await book(vehicle.id, slot.id);
+});
+
+test('US-17: started slot and non-BOOKED statuses return 409 and keep the booking', async () => {
+  const vehicle = await createCar();
+  const slot = (await db.query<{ id: string }>("INSERT INTO appointment_slots (starts_at, ends_at) VALUES (now() - interval '1 hour', now() - interval '30 minutes') RETURNING id")).rows[0];
+  const appointment = (await db.query<{ id: string }>('INSERT INTO appointments (slot_id, vehicle_id, customer_id) VALUES ($1, $2, $3) RETURNING id', [slot.id, vehicle.id, ids.customer])).rows[0];
+  for (const status of ['BOOKED', 'IN_PROGRESS', 'COMPLETED']) {
+    await db.query('UPDATE appointments SET status = $1 WHERE id = $2', [status, appointment.id]);
+    const response = await request(app).delete(`/api/appointments/${appointment.id}`).set(as('customer')).expect(409);
+    assert.equal(response.body.error, 'Rezervacije ni več mogoče preklicati.');
+    assert.equal((await db.query('SELECT id FROM appointments WHERE id = $1', [appointment.id])).rows.length, 1);
+  }
+  // A future slot with a non-BOOKED status is refused as well.
+  const upcoming = await createSlot();
+  const other = await createCar('customer', '2');
+  const next = await book(other.id, upcoming.id);
+  await db.query("UPDATE appointments SET status = 'IN_PROGRESS' WHERE id = $1", [next.id]);
+  await request(app).delete(`/api/appointments/${next.id}`).set(as('customer')).expect(409);
+});
+
+test('US-17: foreign and unknown bookings are indistinguishable, bad id is 400', async () => {
+  const vehicle = await createCar(); const slot = await createSlot();
+  const booking = await book(vehicle.id, slot.id);
+  const foreign = await request(app).delete(`/api/appointments/${booking.id}`).set(as('other')).expect(404);
+  const unknown = await request(app).delete('/api/appointments/20000000-0000-4000-8000-000000000009').set(as('other')).expect(404);
+  assert.deepEqual(foreign.body, unknown.body); assert.equal(foreign.body.error, 'Rezervacija ni dostopna.');
+  await request(app).delete('/api/appointments/not-a-uuid').set(as('customer')).expect(400);
+  assert.equal((await db.query('SELECT id FROM appointments WHERE id = $1', [booking.id])).rows.length, 1);
+});
+
+test('US-17: requires login and the customer role', async () => {
+  const vehicle = await createCar(); const slot = await createSlot();
+  const booking = await book(vehicle.id, slot.id);
+  await request(app).delete(`/api/appointments/${booking.id}`).expect(401);
+  for (const token of ['inspector', 'admin']) await request(app).delete(`/api/appointments/${booking.id}`).set(as(token)).expect(403);
+  assert.equal((await db.query('SELECT id FROM appointments WHERE id = $1', [booking.id])).rows.length, 1);
+});
+
 test('US-05: only admin publishes future 30-minute slots; invalid dates and past are rejected', async () => {
   for (const token of ['customer', 'inspector']) await request(app).post('/api/slots').set(as(token)).send({ startsAt: future() }).expect(403);
   for (const startsAt of ['', 'wrong', '2030-02-30T10:00:00Z', '2030-01-01T24:00:00Z', '2030-01-01T10:00', '2000-01-01T10:00:00Z']) {

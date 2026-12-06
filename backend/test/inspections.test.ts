@@ -58,11 +58,23 @@ test('US-07 lists only own open bookings, retains overdue slots and hides unfini
   assert.deepEqual((await list()).body, []);
 });
 test('US-07 customer cannot change status, cancel, reschedule or start a booking', async () => {
-  for (const method of ['patch', 'delete', 'put'] as const) {
+  for (const method of ['patch', 'put'] as const) {
     await request(app)[method](`/api/appointments/${appointment}`).set(auth('customer')).send({ status: 'COMPLETED', slotId: appointment }).expect(403);
   }
+  // US-17 allows cancelling only before the slot starts; this booking is overdue, so it is refused and kept.
+  await request(app).delete(`/api/appointments/${appointment}`).set(auth('customer')).expect(409);
   await request(app).post(`/api/appointments/${appointment}/start`).set(auth('customer')).expect(403);
   assert.equal((await db.query('SELECT status FROM appointments WHERE id = $1', [appointment])).rows[0].status, 'BOOKED');
+});
+test('US-17: cancel and start of one appointment exclude each other', async () => {
+  const upcoming = await book(120, '2');
+  const id = await start();
+  await request(app).delete(`/api/appointments/${appointment}`).set(auth('customer')).expect(409);
+  assert.equal((await db.query('SELECT status FROM appointments WHERE id = $1', [appointment])).rows[0].status, 'IN_PROGRESS');
+  assert.equal((await db.query('SELECT id FROM inspections WHERE id = $1', [id])).rows.length, 1);
+  await request(app).delete(`/api/appointments/${upcoming}`).set(auth('customer')).expect(204);
+  await request(app).post(`/api/appointments/${upcoming}/start`).set(auth()).expect(404);
+  assert.equal((await db.query('SELECT id FROM inspections')).rows.length, 1);
 });
 async function detail(id: string) { return (await request(app).get(`/api/inspections/${id}`).set(auth()).expect(200)).body; }
 async function complete(id: string) {

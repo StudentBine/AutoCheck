@@ -16,6 +16,7 @@ export function CustomerDashboard({ token }: { token: string }) {
   const [slotId, setSlotId] = useState('');
   const [booking, setBooking] = useState<Booking | null>(null);
   const [bookingError, setBookingError] = useState('');
+  const [vehicleError, setVehicleError] = useState('');
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -43,14 +44,26 @@ export function CustomerDashboard({ token }: { token: string }) {
     } finally { setBusy(false); }
   }
 
+  async function remove(vehicle: Vehicle) {
+    if (busy || !window.confirm(`Ali res želite odstraniti vozilo ${vehicle.registrationNumber}?`)) return;
+    setBusy(true); setVehicleError('');
+    try {
+      await api<void>(`/vehicles/${vehicle.id}`, token, { method: 'DELETE' });
+      setEditing(current => current !== 'new' && current?.id === vehicle.id ? null : current);
+    } catch (failure) {
+      setVehicleError(failure instanceof ApiError ? failure.message : 'Vozila ni mogoče odstraniti. Preverite povezavo.');
+    } finally { setBusy(false); setRevision(value => value + 1); }
+  }
+
   return <div className="dashboard">
     <div className="section-heading"><h2>Vozila</h2><div className="actions"><button type="button" className="secondary" onClick={() => setRevision(value => value + 1)} disabled={loading || busy}>Osveži</button><button type="button" className="primary" onClick={() => setEditing('new')} disabled={busy}>Dodaj vozilo</button></div></div>
     {editing && <VehicleForm key={editing === 'new' ? 'new' : editing.id} token={token} vehicle={editing === 'new' ? undefined : editing} onSaved={() => { setEditing(null); setRevision(value => value + 1); }} onCancel={() => setEditing(null)} />}
     {error && <p role="alert" className="alert error">{error}</p>}
+    {vehicleError && <p role="alert" className="alert error">{vehicleError}</p>}
     {loading ? <p role="status">Nalaganje vozil in terminov …</p> : !error && (vehicles.length ? <div className="vehicle-grid">{vehicles.map(vehicle => <article className="panel vehicle-card" key={vehicle.id}>
       <p className="registration">{vehicle.registrationNumber}</p><h3>{vehicle.manufacturer} {vehicle.model}</h3>
       <p className="muted">Letnik {vehicle.year}<br /><span className="vin">VIN {vehicle.vin}</span></p>
-      {vehicle.canEdit ? <button type="button" className="secondary" disabled={busy} onClick={() => setEditing(vehicle)}>Popravi podatke</button> : <p className="locked">Podatki so zaklenjeni, ker ima vozilo že rezervacijo.</p>}
+      {vehicle.canEdit ? <div className="actions"><button type="button" className="secondary" disabled={busy} onClick={() => setEditing(vehicle)}>Popravi podatke</button><button type="button" className="secondary" disabled={busy} onClick={() => void remove(vehicle)}>Odstrani vozilo</button></div> :<p className="locked">Podatki so zaklenjeni, ker ima vozilo že rezervacijo.</p>}
       {!vehicle.canReserve && <p className="muted">Vozilo ima odprto rezervacijo.</p>}
     </article>)}</div> : <p className="panel">Še nimate vnesenega vozila. Izberite »Dodaj vozilo«, da ga boste lahko naročili na pregled.</p>)}
 

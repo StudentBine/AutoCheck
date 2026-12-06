@@ -56,5 +56,19 @@ export function bookingRoutes(pool: Pool) {
     });
     res.status(201).json(result);
   });
+  router.delete('/:id', requireRole('CUSTOMER'), async (req, res) => {
+    const id = uuid(req.params.id);
+    await transaction(pool, async db => {
+      // Same row lock as POST /:id/start, so cancelling and starting one appointment cannot both succeed.
+      const current = (await db.query(`SELECT a.status, s.starts_at > clock_timestamp() AS upcoming
+        FROM public.appointments a JOIN public.appointment_slots s ON s.id = a.slot_id
+        JOIN public.vehicles v ON v.id = a.vehicle_id
+        WHERE a.id = $1 AND a.customer_id = $2 AND v.owner_id = $2 FOR UPDATE OF a`, [id, res.locals.profile.id])).rows[0];
+      if (!current) throw new HttpError(404, 'Rezervacija ni dostopna.');
+      if (current.status !== 'BOOKED' || !current.upcoming) throw new HttpError(409, 'Rezervacije ni več mogoče preklicati.');
+      await db.query('DELETE FROM public.appointments WHERE id = $1', [id]);
+    });
+    res.status(204).end();
+  });
   return router;
 }

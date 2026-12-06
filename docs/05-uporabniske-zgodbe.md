@@ -246,15 +246,49 @@ Primer za preverjanje (obe vozili sta prispeli, drugi preglednik ne začne dodat
 4. Administrator ne more popravljati vozil strank, prevzemati pregledov, ocenjevati postavk, spreminjati napak ali zaključevati pregledov; poskusi teh dejanj prek API se zavrnejo.
 5. Zaslon nima upravljanja uporabnikov, urejanja predloge ali statistike F08, F10 in F12. Objavo terminov odpre kot ločeno že dogovorjeno dejanje US-05.
 
+## US-16 – Odstranitev lastnega vozila
+
+**Povezana funkcionalnost:** F02 – Evidenca lastnih vozil.  
+**Uporabniška vloga:** Stranka.  
+**Uporabniška zgodba:** Kot stranka želim odstraniti lastno vozilo, ki še nima nobene rezervacije, da v seznamu mojih vozil ne ostanejo vozila, vnesena po pomoti.
+
+**Kriteriji sprejema:**
+
+1. `DELETE /api/vehicles/:id` za lastno vozilo brez rezervacij vrne 204, vozilo pa ni več na seznamu `GET /api/vehicles`.
+2. Če ima vozilo katerokoli rezervacijo, strežnik vrne 409 s sporočilom »Vozila z rezervacijo ni mogoče odstraniti.« in vozilo ostane.
+3. Tuje ali neobstoječe vozilo vrne 404 (»Vozilo ni dostopno.«), neveljaven id 400; ni razlike med tujim in neobstoječim vozilom.
+4. Brez prijave 401; preglednik ali administrator 403.
+5. V seznamu vozil ima kartica vozila z `canEdit` gumb »Odstrani vozilo«. Pred odstranitvijo se prikaže potrditev »Ali res želite odstraniti vozilo {registrska oznaka}?«. Po uspehu se seznam osveži.
+6. Vozilo z rezervacijo nima gumba »Odstrani vozilo«. Če strežnik vseeno vrne napako, se prikaže v `role="alert"`.
+
+Podrobnosti: [docs/specs/001-odstranitev-vozila/](specs/001-odstranitev-vozila/spec.md).
+
+## US-17 – Preklic lastne rezervacije
+
+**Povezana funkcionalnost:** F03 – Objava in rezervacija termina.  
+**Uporabniška vloga:** Stranka.  
+**Uporabniška zgodba:** Kot stranka želim preklicati svojo rezervacijo, dokler se termin še ni začel, da se termin sprosti za druge stranke in lahko po potrebi rezerviram drugega.
+
+**Kriteriji sprejema:**
+
+1. `DELETE /api/appointments/:id` za lastno rezervacijo `BOOKED` s terminom v prihodnosti vrne 204. Rezervacije ni več na `GET /api/appointments`, termin pa je spet na `GET /api/slots`.
+2. Če se je termin že začel ali rezervacija ni `BOOKED`, strežnik vrne 409 s sporočilom »Rezervacije ni več mogoče preklicati.« in rezervacija ostane.
+3. Tuja ali neobstoječa rezervacija vrne 404 (»Rezervacija ni dostopna.«), neveljaven id 400.
+4. Brez prijave 401; preglednik ali administrator 403.
+5. V »Moje odprte rezervacije« ima rezervacija `BOOKED`, ki se še ni začela, gumb »Prekliči rezervacijo«. Pred preklicem se prikaže potrditev »Ali res želite preklicati rezervacijo {registrska oznaka} {datum in ura}?«. Po uspehu se seznam rezervacij in prostih terminov osveži.
+6. Rezervacija, ki se je že začela ali je `IN_PROGRESS`, nima gumba. Napaka strežnika se prikaže v `role="alert"`.
+
+Podrobnosti: [docs/specs/002-preklic-rezervacije/](specs/002-preklic-rezervacije/spec.md).
+
 ## Sledljivost MVP
 
-Oznake WF se nanašajo na [opis in slike wireframov](06-wireframes.md). Zgodbe US-01–US-15 pokrijejo celoten MVP; dodatne funkcionalnosti niso uvedene.
+Oznake WF se nanašajo na [opis in slike wireframov](06-wireframes.md). Zgodbe US-01–US-15 pokrijejo celoten MVP. US-16 in US-17 sta pozneje dodani manjši razširitvi obstoječih funkcionalnosti F02 in F03; drugih dodatnih funkcionalnosti ni.
 
 | MVP funkcionalnost | Uporabniške zgodbe | Povezani wireframe-i |
 | --- | --- | --- |
 | F01 – Dostop glede na vlogo | US-01, US-02 | WF-05; navigacija glede na vlogo na WF-01–WF-08 |
-| F02 – Evidenca lastnih vozil | US-03, US-04, US-15 | WF-06, WF-08 |
-| F03 – Objava in rezervacija termina | US-05, US-06 | WF-07, WF-01 |
+| F02 – Evidenca lastnih vozil | US-03, US-04, US-15, US-16 | WF-06, WF-08 |
+| F03 – Objava in rezervacija termina | US-05, US-06, US-17 | WF-07, WF-01 |
 | F04 – Prevzem in potek pregleda | US-07, US-08, US-09, US-12, US-15 | WF-01, WF-02, WF-02b, WF-03, WF-08 |
 | F05 – Izpolnjevanje kontrolnega seznama | US-10 | WF-03 |
 | F06 – Evidentiranje napak po postavkah | US-11 | WF-03 |

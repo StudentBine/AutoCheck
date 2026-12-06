@@ -71,6 +71,43 @@ it('shows a booking conflict and refreshes the available choices', async () => {
   expect(screen.queryByText('Rezervacija je potrjena.')).not.toBeInTheDocument();
 });
 
+it('removes a vehicle after confirmation and refreshes the list', async () => {
+  const user = userEvent.setup(); let removed = false;
+  fetchMock.mockImplementation(async (url: string, options: { method?: string }) => {
+    if (options?.method === 'DELETE') { removed = true; return response(undefined, 204); }
+    return response(url === '/api/appointments' ? [] : url === '/api/vehicles' ? (removed ? [] : [car]) : [slot]);
+  });
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+  render(<CustomerDashboard token="token" />);
+  await user.click(await screen.findByRole('button', { name: 'Odstrani vozilo' }));
+  expect(confirm).toHaveBeenCalledWith('Ali res želite odstraniti vozilo MB123?');
+  expect(fetchMock).not.toHaveBeenCalledWith('/api/vehicles/car-1', expect.anything());
+  confirm.mockReturnValue(true);
+  await user.click(screen.getByRole('button', { name: 'Odstrani vozilo' }));
+  expect(await screen.findByText(/Še nimate vnesenega vozila/)).toBeInTheDocument();
+  expect(fetchMock).toHaveBeenCalledWith('/api/vehicles/car-1', expect.objectContaining({ method: 'DELETE' }));
+  confirm.mockRestore();
+});
+
+it('hides removal for a booked vehicle and shows a server error in an alert', async () => {
+  const user = userEvent.setup();
+  fetchMock.mockImplementation(async (url: string) => response(url === '/api/appointments' ? [] : url === '/api/vehicles' ? [{ ...car, canEdit: false, canReserve: false }] : [slot]));
+  const { unmount } = render(<CustomerDashboard token="token" />);
+  await screen.findByText('Renault Clio');
+  expect(screen.queryByRole('button', { name: 'Odstrani vozilo' })).not.toBeInTheDocument();
+  unmount();
+
+  fetchMock.mockImplementation(async (url: string, options: { method?: string }) => options?.method === 'DELETE'
+    ? response({ error: 'Vozila z rezervacijo ni mogoče odstraniti.' }, 409)
+    : response(url === '/api/appointments' ? [] : url === '/api/vehicles' ? [car] : [slot]));
+  vi.spyOn(window, 'confirm').mockReturnValue(true);
+  render(<CustomerDashboard token="token" />);
+  await user.click(await screen.findByRole('button', { name: 'Odstrani vozilo' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Vozila z rezervacijo ni mogoče odstraniti.');
+  expect(screen.getByText('Renault Clio')).toBeInTheDocument();
+  vi.mocked(window.confirm).mockRestore();
+});
+
 it('admin sees read-only vehicles and can submit a station-time slot', async () => {
   const user = userEvent.setup();
   fetchMock.mockImplementation(async (url: string, options: { method?: string }) => response(options.method === 'POST' ? slot : url === '/api/vehicles' ? [car] : url === '/api/slots' ? [slot] : [], options.method === 'POST' ? 201 : 200));
